@@ -1,40 +1,1750 @@
-
-
-name: Build VisitYar APK
-
+name: Build APK
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-
-permissions:
-  contents: read
-
+    branches: [main]
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: 8.7
+      - name: Generate project
+        run: |
+          mkdir -p proj/app/src/main/java/ir/qarar/tamas proj/app/src/main/res/drawable proj/app/src/main/res/mipmap-anydpi-v26
+          cat > proj/settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "Tamas"
+          include(":app")
+          EOF
+          cat > proj/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.3.2" apply false
+          }
+          EOF
+          cat > proj/app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+          }
 
-      - name: Build APK
+          android {
+              namespace = "ir.qarar.tamas"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "ir.qarar.tamas"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+          EOF
+          cat > proj/app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+              <uses-permission android:name="android.permission.READ_CALL_LOG" />
+              <uses-permission android:name="android.permission.READ_CALENDAR" />
+              <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <application
+                  android:label="دفتر ویزیت"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:supportsRtl="true"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <activity android:name=".ServiceActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+                  <activity android:name=".VisitFormActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+                  <service android:name=".OverlayService" android:exported="false" />
+                  <receiver android:name=".AlarmReceiver" android:exported="false" />
+                  <receiver android:name=".BootReceiver" android:exported="true">
+                      <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+                  </receiver>
+                  <receiver android:name=".CallOverlayReceiver" android:exported="true">
+                      <intent-filter><action android:name="android.intent.action.PHONE_STATE" /></intent-filter>
+                  </receiver>
+              </application>
+          </manifest>
+          EOF
+          cat > proj/app/src/main/res/drawable/ic_phone.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="36dp" android:height="36dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#1E88E5" android:pathData="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z"/>
+          </vector>
+          EOF
+          cat > proj/app/src/main/res/drawable/ic_launcher_fg.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <group android:scaleX="2.2" android:scaleY="2.2" android:translateX="27.6" android:translateY="27.6">
+                  <path android:fillColor="#FFFFFF" android:pathData="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z"/>
+              </group>
+          </vector>
+          EOF
+          cat > proj/app/src/main/res/drawable/ic_launcher_bg.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#1E88E5" android:pathData="M0,0h108v108h-108z"/>
+          </vector>
+          EOF
+          cat > proj/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_bg"/>
+              <foreground android:drawable="@drawable/ic_launcher_fg"/>
+          </adaptive-icon>
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/MainActivity.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.app.AlertDialog;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.database.Cursor;
+          import android.graphics.Paint;
+          import android.graphics.Typeface;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.provider.CallLog;
+          import android.provider.Settings;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.widget.Button;
+          import android.widget.CheckBox;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+
+          import java.io.ByteArrayOutputStream;
+          import java.io.InputStream;
+          import java.io.OutputStream;
+          import java.nio.charset.StandardCharsets;
+          import java.util.Calendar;
+          import java.util.List;
+          import java.util.Locale;
+
+          public class MainActivity extends Activity {
+
+              private LinearLayout list;
+              private Button btnCalls, btnVisits;
+              private VisitDb db;
+              private int mode = 0; // 0 = تماس‌ها، 1 = ویزیت‌ها
+
+              private int dp(float v) {
+                  return (int) (v * getResources().getDisplayMetrics().density);
+              }
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  db = new VisitDb(this);
+
+                  ScrollView sv = new ScrollView(this);
+                  sv.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setPadding(dp(16), dp(16), dp(16), dp(16));
+
+                  TextView title = new TextView(this);
+                  title.setText("دفتر ویزیت");
+                  title.setTextSize(22);
+                  root.addView(title);
+
+                  Button perm = new Button(this);
+                  perm.setText("فعال‌سازی مجوزها");
+                  perm.setOnClickListener(v -> askPermissions());
+                  root.addView(perm);
+
+                  Button add = new Button(this);
+                  add.setText("نوبت جدید (نوشتن شماره)");
+                  add.setOnClickListener(v -> startActivity(new Intent(this, VisitFormActivity.class)));
+                  root.addView(add);
+
+                  LinearLayout bk = new LinearLayout(this);
+                  bk.setOrientation(LinearLayout.HORIZONTAL);
+                  Button bkBtn = new Button(this);
+                  bkBtn.setText("پشتیبان‌گیری");
+                  bkBtn.setOnClickListener(v -> doBackup());
+                  Button rsBtn = new Button(this);
+                  rsBtn.setText("بازیابی");
+                  rsBtn.setOnClickListener(v -> doRestore());
+                  bk.addView(bkBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                  bk.addView(rsBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                  root.addView(bk);
+
+                  LinearLayout tabs = new LinearLayout(this);
+                  tabs.setOrientation(LinearLayout.HORIZONTAL);
+                  btnCalls = new Button(this);
+                  btnCalls.setText("تماس‌ها");
+                  btnCalls.setOnClickListener(v -> {
+                      mode = 0;
+                      refresh();
+                  });
+                  btnVisits = new Button(this);
+                  btnVisits.setText("ویزیت‌ها");
+                  btnVisits.setOnClickListener(v -> {
+                      mode = 1;
+                      refresh();
+                  });
+                  tabs.addView(btnCalls, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                  tabs.addView(btnVisits, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                  root.addView(tabs);
+
+                  list = new LinearLayout(this);
+                  list.setOrientation(LinearLayout.VERTICAL);
+                  root.addView(list);
+
+                  sv.addView(root);
+                  setContentView(sv);
+                  askPermissions();
+              }
+
+              private void toast(String s) {
+                  android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show();
+              }
+
+              private void doBackup() {
+                  Calendar c = Calendar.getInstance();
+                  int[] j = JalaliUtil.toJalali(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1,
+                          c.get(Calendar.DAY_OF_MONTH));
+                  Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                  i.addCategory(Intent.CATEGORY_OPENABLE);
+                  i.setType("application/json");
+                  i.putExtra(Intent.EXTRA_TITLE,
+                          String.format(Locale.US, "visit-backup-%04d-%02d-%02d.json", j[0], j[1], j[2]));
+                  startActivityForResult(i, 11);
+              }
+
+              private void doRestore() {
+                  Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                  i.addCategory(Intent.CATEGORY_OPENABLE);
+                  i.setType("*/*");
+                  startActivityForResult(i, 12);
+              }
+
+              @Override
+              protected void onActivityResult(int req, int res, Intent data) {
+                  super.onActivityResult(req, res, data);
+                  if (res != RESULT_OK || data == null || data.getData() == null) return;
+                  Uri u = data.getData();
+                  try {
+                      if (req == 11) {
+                          OutputStream os = getContentResolver().openOutputStream(u);
+                          os.write(BackupHelper.toJson(this).getBytes(StandardCharsets.UTF_8));
+                          os.close();
+                          toast("پشتیبان ذخیره شد");
+                      } else if (req == 12) {
+                          InputStream is = getContentResolver().openInputStream(u);
+                          ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                          byte[] buf = new byte[8192];
+                          int n;
+                          while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+                          is.close();
+                          int added = BackupHelper.restore(this,
+                                  new String(bo.toByteArray(), StandardCharsets.UTF_8));
+                          toast(added + " ویزیت بازیابی شد");
+                          mode = 1;
+                          refresh();
+                      }
+                  } catch (Exception e) {
+                      toast("پشتیبان‌گیری یا بازیابی انجام نشد");
+                  }
+              }
+
+              private void askPermissions() {
+                  requestPermissions(new String[]{
+                          Manifest.permission.READ_PHONE_STATE,
+                          Manifest.permission.READ_CALL_LOG,
+                          Manifest.permission.READ_CALENDAR,
+                          Manifest.permission.WRITE_CALENDAR,
+                          Manifest.permission.POST_NOTIFICATIONS}, 1);
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+                  super.onRequestPermissionsResult(code, perms, res);
+                  refresh();
+                  if (!Settings.canDrawOverlays(this)) {
+                      startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                              Uri.parse("package:" + getPackageName())));
+                  }
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  refresh();
+              }
+
+              private void refresh() {
+                  btnCalls.setAlpha(mode == 0 ? 1f : 0.5f);
+                  btnVisits.setAlpha(mode == 1 ? 1f : 0.5f);
+                  list.removeAllViews();
+                  if (mode == 0) showCalls();
+                  else showVisits();
+              }
+
+              private void addText(String s) {
+                  TextView t = new TextView(this);
+                  t.setText(s);
+                  t.setPadding(0, dp(12), 0, dp(12));
+                  list.addView(t);
+              }
+
+              // ---------------- تماس‌های اخیر ----------------
+
+              private void showCalls() {
+                  TextView hint = new TextView(this);
+                  hint.setText("روی هر تماس بزن تا برایش نوبت ثبت کنی:");
+                  hint.setPadding(0, dp(10), 0, dp(4));
+                  list.addView(hint);
+
+                  if (checkSelfPermission(Manifest.permission.READ_CALL_LOG)
+                          != PackageManager.PERMISSION_GRANTED) {
+                      addText("برای دیدن تماس‌ها، دکمه «فعال‌سازی مجوزها» را بزن.");
+                      return;
+                  }
+                  Cursor c = null;
+                  try {
+                      c = getContentResolver().query(CallLog.Calls.CONTENT_URI,
+                              new String[]{CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME,
+                                      CallLog.Calls.DATE, CallLog.Calls.TYPE},
+                              null, null, CallLog.Calls.DATE + " DESC");
+                      int n = 0;
+                      while (c != null && c.moveToNext() && n < 40) {
+                          String num = c.getString(0);
+                          String name = c.getString(1);
+                          addCallRow(num == null ? "" : num, name == null ? "" : name,
+                                  c.getLong(2), c.getInt(3));
+                          n++;
+                      }
+                      if (n == 0) addText("تماسی پیدا نشد.");
+                  } catch (Exception e) {
+                      addText("خواندن تماس‌ها ممکن نشد.");
+                  } finally {
+                      if (c != null) c.close();
+                  }
+              }
+
+              private void addCallRow(String num, String name, long date, int type) {
+                  String kind = type == CallLog.Calls.INCOMING_TYPE ? "ورودی"
+                          : type == CallLog.Calls.OUTGOING_TYPE ? "خروجی"
+                          : type == CallLog.Calls.MISSED_TYPE ? "بی‌پاسخ" : "";
+                  Calendar cal = Calendar.getInstance();
+                  cal.setTimeInMillis(date);
+                  int[] j = JalaliUtil.toJalali(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1,
+                          cal.get(Calendar.DAY_OF_MONTH));
+                  String when = j[0] + "/" + j[1] + "/" + j[2] + "  "
+                          + String.format(Locale.US, "%02d:%02d",
+                          cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
+
+                  StringBuilder s = new StringBuilder();
+                  s.append(!name.isEmpty() ? name : (num.isEmpty() ? "شماره نامشخص" : num));
+                  if (!name.isEmpty() && !num.isEmpty()) s.append("\n").append(num);
+                  s.append("\n").append(kind).append("   ").append(when);
+
+                  TextView t = new TextView(this);
+                  t.setText(s.toString());
+                  t.setTextSize(15);
+                  t.setTextColor(0xFF000000);
+                  t.setPadding(dp(4), dp(10), dp(4), dp(10));
+                  t.setOnClickListener(v -> {
+                      Intent i = new Intent(this, VisitFormActivity.class);
+                      i.putExtra("num", num);
+                      i.putExtra("name", name);
+                      startActivity(i);
+                  });
+                  list.addView(t);
+                  View line = new View(this);
+                  line.setBackgroundColor(0xFFDDDDDD);
+                  list.addView(line, new LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT, 2));
+              }
+
+              // ---------------- ویزیت‌ها ----------------
+
+              private static void zero(Calendar c) {
+                  c.set(Calendar.HOUR_OF_DAY, 0);
+                  c.set(Calendar.MINUTE, 0);
+                  c.set(Calendar.SECOND, 0);
+                  c.set(Calendar.MILLISECOND, 0);
+              }
+
+              // 0 گذشته، 1 امروز، 2 فردا، 3 پس‌فردا، 4 بعدی‌ها
+              private int section(long ts, long startToday) {
+                  Calendar c = Calendar.getInstance();
+                  c.setTimeInMillis(ts);
+                  zero(c);
+                  long d = Math.round((c.getTimeInMillis() - startToday) / 86400000.0);
+                  if (d < 0) return 0;
+                  if (d > 2) return 4;
+                  return (int) d + 1;
+              }
+
+              private void showVisits() {
+                  List<VisitDb.Row> rows = db.allSorted();
+                  Calendar tc = Calendar.getInstance();
+                  zero(tc);
+                  long start = tc.getTimeInMillis();
+                  String[] titles = {"گذشته (انجام‌نشده)", "امروز", "فردا", "پس‌فردا", "بعدی‌ها"};
+                  int last = -1;
+                  boolean any = false;
+                  for (VisitDb.Row r : rows) {
+                      int sec = section(r.ts, start);
+                      if (sec == 0 && r.done) continue;
+                      if (sec != last) {
+                          addHeader(titles[sec]);
+                          last = sec;
+                      }
+                      addRow(r);
+                      any = true;
+                  }
+                  if (!any) addText("هنوز ویزیتی ثبت نشده.");
+              }
+
+              private static String money(long v) {
+                  return String.format(Locale.US, "%,d", v);
+              }
+
+              private void addHeader(String text) {
+                  TextView h = new TextView(this);
+                  h.setText(text);
+                  h.setTextSize(18);
+                  h.setTypeface(null, Typeface.BOLD);
+                  h.setTextColor(0xFFFFFFFF);
+                  h.setBackgroundColor(0xFF1E88E5);
+                  h.setPadding(dp(10), dp(6), dp(10), dp(6));
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                  lp.topMargin = dp(14);
+                  list.addView(h, lp);
+              }
+
+              private void addRow(VisitDb.Row r) {
+                  LinearLayout h = new LinearLayout(this);
+                  h.setOrientation(LinearLayout.HORIZONTAL);
+                  h.setGravity(Gravity.CENTER_VERTICAL);
+                  h.setPadding(0, dp(6), 0, dp(6));
+
+                  CheckBox cb = new CheckBox(this);
+                  cb.setChecked(r.done);
+                  cb.setOnCheckedChangeListener((b, on) -> {
+                      db.setDone(r.id, on);
+                      if (on) ReminderScheduler.cancel(this, r.id);
+                      else ReminderScheduler.scheduleRow(this, r);
+                      refresh();
+                  });
+                  h.addView(cb);
+
+                  StringBuilder s = new StringBuilder();
+                  s.append(r.time).append("   ").append(r.name);
+                  if (!r.types.isEmpty()) s.append("  -  ").append(r.types);
+                  s.append("\n").append(r.jdate);
+                  if (!r.phone.isEmpty()) s.append("   📞 ").append(r.phone);
+                  if (!r.note.isEmpty()) s.append("\n").append(r.note);
+                  if (r.teethCount > 0 || r.teethPrice > 0) {
+                      s.append("\nدندان کشیده‌شده: ").append(r.teethCount)
+                              .append(" - ").append(money(r.teethPrice));
+                  }
+                  if (!r.extraName.isEmpty() || r.extraPrice > 0) {
+                      s.append("\nوسایل اضافه: ").append(r.extraName)
+                              .append(" - ").append(money(r.extraPrice));
+                  }
+                  if (r.total > 0) s.append("\nقیمت کل: ").append(money(r.total)).append(" تومان");
+
+                  TextView t = new TextView(this);
+                  t.setText(s.toString());
+                  t.setTextSize(15);
+                  if (r.done) {
+                      t.setPaintFlags(t.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+                      t.setTextColor(0xFF888888);
+                  } else {
+                      t.setTextColor(0xFF000000);
+                  }
+                  t.setOnClickListener(v -> {
+                      if (r.phone.isEmpty()) {
+                          toast("این ویزیت شماره ندارد");
+                      } else {
+                          startActivity(new Intent(Intent.ACTION_DIAL,
+                                  Uri.parse("tel:" + Uri.encode(r.phone))));
+                      }
+                  });
+                  h.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+                  TextView svc = new TextView(this);
+                  svc.setText("خدمات");
+                  svc.setTextSize(14);
+                  svc.setTextColor(0xFF2E7D32);
+                  svc.setPadding(dp(8), dp(8), dp(8), dp(8));
+                  svc.setOnClickListener(v -> {
+                      Intent i = new Intent(this, ServiceActivity.class);
+                      i.putExtra("id", r.id);
+                      startActivity(i);
+                  });
+                  h.addView(svc);
+
+                  TextView sms = new TextView(this);
+                  sms.setText("پیامک");
+                  sms.setTextSize(14);
+                  sms.setTextColor(0xFF1E88E5);
+                  sms.setPadding(dp(8), dp(8), dp(8), dp(8));
+                  sms.setOnClickListener(v -> {
+                      if (r.phone.isEmpty()) {
+                          android.widget.Toast.makeText(this, "این ویزیت شماره ندارد",
+                                  android.widget.Toast.LENGTH_SHORT).show();
+                      } else {
+                          SmsHelper.open(this, r.phone, SmsHelper.visitText(r.name, r.jdate, r.time));
+                      }
+                  });
+                  h.addView(sms);
+
+                  TextView del = new TextView(this);
+                  del.setText("✕");
+                  del.setTextSize(20);
+                  del.setTextColor(0xFFB71C1C);
+                  del.setPadding(dp(14), dp(8), dp(14), dp(8));
+                  del.setOnClickListener(v -> new AlertDialog.Builder(this)
+                          .setMessage("این ویزیت حذف شود؟")
+                          .setPositiveButton("بله", (d, w) -> {
+                              db.delete(r.id);
+                              ReminderScheduler.cancel(this, r.id);
+                              refresh();
+                          })
+                          .setNegativeButton("نه", null)
+                          .show());
+                  h.addView(del);
+
+                  list.addView(h);
+                  View line = new View(this);
+                  line.setBackgroundColor(0xFFDDDDDD);
+                  list.addView(line, new LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT, 2));
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/VisitFormActivity.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.app.Activity;
+          import android.content.Context;
+          import android.os.Bundle;
+          import android.text.Editable;
+          import android.text.InputType;
+          import android.text.TextWatcher;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.widget.Button;
+          import android.widget.CheckBox;
+          import android.widget.EditText;
+          import android.widget.ImageView;
+          import android.widget.LinearLayout;
+          import android.widget.NumberPicker;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import android.widget.Toast;
+
+          import java.util.Calendar;
+          import java.util.List;
+          import java.util.Locale;
+
+          public class VisitFormActivity extends Activity {
+
+              private EditText etName, etNote, etPhone;
+              private TextView tvPrev;
+              private CheckBox cbK, cbB, cbM, cbCal, cbSms;
+              private NumberPicker npY, npM, npD, npH, npMin;
+              private TextView tvBusy;
+              private String phone = "";
+              private VisitDb db;
+
+              private int dp(float v) {
+                  return (int) (v * getResources().getDisplayMetrics().density);
+              }
+
+              private NumberPicker np(Context c, int min, int max, int val) {
+                  NumberPicker p = new NumberPicker(c);
+                  p.setMinValue(min);
+                  p.setMaxValue(max);
+                  p.setValue(val);
+                  p.setWrapSelectorWheel(true);
+                  p.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+                  return p;
+              }
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  db = new VisitDb(this);
+                  String num = getIntent().getStringExtra("num");
+                  phone = num == null ? "" : num;
+                  String nm = getIntent().getStringExtra("name");
+
+                  ScrollView sv = new ScrollView(this);
+                  sv.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  LinearLayout box = new LinearLayout(this);
+                  box.setOrientation(LinearLayout.VERTICAL);
+                  box.setPadding(dp(16), dp(16), dp(16), dp(16));
+
+                  LinearLayout top = new LinearLayout(this);
+                  top.setOrientation(LinearLayout.HORIZONTAL);
+                  top.setGravity(Gravity.CENTER_VERTICAL);
+                  ImageView icon = new ImageView(this);
+                  icon.setImageResource(R.drawable.ic_phone);
+                  top.addView(icon, new LinearLayout.LayoutParams(dp(40), dp(40)));
+                  TextView title = new TextView(this);
+                  title.setText("ثبت نوبت");
+                  title.setTextSize(18);
+                  title.setTextColor(0xFF000000);
+                  title.setPadding(dp(10), 0, 0, 0);
+                  top.addView(title);
+                  box.addView(top);
+
+                  etPhone = new EditText(this);
+                  etPhone.setHint("شماره تلفن");
+                  etPhone.setInputType(InputType.TYPE_CLASS_PHONE);
+                  etPhone.setSingleLine(true);
+                  etPhone.setText(phone);
+                  box.addView(etPhone);
+
+                  tvPrev = new TextView(this);
+                  tvPrev.setTextColor(0xFF1E88E5);
+                  tvPrev.setTextSize(14);
+                  box.addView(tvPrev);
+
+                  etName = new EditText(this);
+                  etName.setHint("نام و نام خانوادگی");
+                  etName.setSingleLine(true);
+                  if (nm != null) etName.setText(nm);
+                  box.addView(etName);
+
+                  etPhone.addTextChangedListener(new TextWatcher() {
+                      @Override
+                      public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+                      }
+
+                      @Override
+                      public void onTextChanged(CharSequence s, int a, int b, int c) {
+                      }
+
+                      @Override
+                      public void afterTextChanged(Editable e) {
+                          lookupPrev();
+                      }
+                  });
+                  lookupPrev();
+
+                  LinearLayout types = new LinearLayout(this);
+                  types.setOrientation(LinearLayout.HORIZONTAL);
+                  cbK = new CheckBox(this);
+                  cbK.setText("کشیدن");
+                  cbB = new CheckBox(this);
+                  cbB.setText("بازدید");
+                  cbM = new CheckBox(this);
+                  cbM.setText("معترض");
+                  types.addView(cbK, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                  types.addView(cbB, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                  types.addView(cbM, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                  box.addView(types);
+
+                  etNote = new EditText(this);
+                  etNote.setHint("یادداشت");
+                  box.addView(etNote);
+
+                  TextView label = new TextView(this);
+                  label.setText("تاریخ ویزیت (سال / ماه / روز)     ساعت ویزیت");
+                  label.setTextColor(0xFF000000);
+                  label.setPadding(0, dp(10), 0, 0);
+                  box.addView(label);
+
+                  Calendar now = Calendar.getInstance();
+                  int[] j = JalaliUtil.toJalali(now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1,
+                          now.get(Calendar.DAY_OF_MONTH));
+
+                  LinearLayout row = new LinearLayout(this);
+                  row.setOrientation(LinearLayout.HORIZONTAL);
+                  row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                  row.setGravity(Gravity.CENTER);
+                  npH = np(this, 0, 23, 9);
+                  npMin = np(this, 0, 59, 0);
+                  npY = np(this, 1404, 1430, j[0]);
+                  npM = np(this, 1, 12, j[1]);
+                  npD = np(this, 1, 31, j[2]);
+                  row.addView(npH, new LinearLayout.LayoutParams(0, dp(120), 1));
+                  TextView colon = new TextView(this);
+                  colon.setText(":");
+                  colon.setTextSize(22);
+                  colon.setTextColor(0xFF000000);
+                  row.addView(colon);
+                  row.addView(npMin, new LinearLayout.LayoutParams(0, dp(120), 1));
+                  View gap = new View(this);
+                  row.addView(gap, new LinearLayout.LayoutParams(dp(16), 1));
+                  row.addView(npY, new LinearLayout.LayoutParams(0, dp(120), 1.3f));
+                  row.addView(npM, new LinearLayout.LayoutParams(0, dp(120), 1));
+                  row.addView(npD, new LinearLayout.LayoutParams(0, dp(120), 1));
+                  box.addView(row);
+
+                  tvBusy = new TextView(this);
+                  tvBusy.setTextColor(0xFFB71C1C);
+                  tvBusy.setTextSize(14);
+                  box.addView(tvBusy);
+                  NumberPicker.OnValueChangeListener ch = (pk, o, n) -> refreshBusy();
+                  npY.setOnValueChangedListener(ch);
+                  npM.setOnValueChangedListener(ch);
+                  npD.setOnValueChangedListener(ch);
+                  refreshBusy();
+
+                  cbCal = new CheckBox(this);
+                  cbCal.setText("افزودن به تقویم و یادآوری (۳۰ دقیقه قبل)");
+                  cbCal.setChecked(true);
+                  box.addView(cbCal);
+
+                  cbSms = new CheckBox(this);
+                  cbSms.setText("ارسال پیامک تاریخ و ساعت نوبت به این شماره");
+                  box.addView(cbSms);
+
+                  Button save = new Button(this);
+                  save.setText("ذخیره نوبت");
+                  save.setOnClickListener(v -> save());
+                  box.addView(save);
+
+                  sv.addView(box);
+                  setContentView(sv);
+              }
+
+              private void lookupPrev() {
+                  List<VisitDb.Row> rows = db.byPhone(etPhone.getText().toString());
+                  if (rows.isEmpty()) {
+                      tvPrev.setText("");
+                      return;
+                  }
+                  StringBuilder s = new StringBuilder("نوبت‌های قبلی این شماره: ");
+                  int from = Math.max(0, rows.size() - 3);
+                  for (int i = from; i < rows.size(); i++) {
+                      VisitDb.Row r = rows.get(i);
+                      if (i > from) s.append(" ، ");
+                      s.append(r.jdate).append(" ").append(r.time);
+                  }
+                  tvPrev.setText(s.toString());
+                  if (etName.getText().toString().trim().isEmpty()) {
+                      etName.setText(rows.get(rows.size() - 1).name);
+                  }
+              }
+
+              private void refreshBusy() {
+                  String jd = npY.getValue() + "/" + npM.getValue() + "/" + npD.getValue();
+                  List<String> b = db.busyOn(jd);
+                  String wd = JalaliUtil.weekday(npY.getValue(), npM.getValue(), npD.getValue());
+                  if (b.isEmpty()) tvBusy.setText(wd + " - این روز نوبتی ثبت نشده");
+                  else tvBusy.setText(wd + " - نوبت‌های این روز: " + android.text.TextUtils.join(" ، ", b));
+              }
+
+              private void save() {
+                  phone = etPhone.getText().toString().trim();
+                  String name = etName.getText().toString().trim();
+                  if (name.isEmpty()) {
+                      Toast.makeText(this, "نام را بنویس", Toast.LENGTH_SHORT).show();
+                      return;
+                  }
+                  StringBuilder t = new StringBuilder();
+                  if (cbK.isChecked()) t.append("کشیدن ");
+                  if (cbB.isChecked()) t.append("بازدید ");
+                  if (cbM.isChecked()) t.append("معترض ");
+
+                  int jy = npY.getValue(), jm = npM.getValue(), jd = npD.getValue();
+                  int h = npH.getValue(), m = npMin.getValue();
+                  int[] g = JalaliUtil.toGregorian(jy, jm, jd);
+                  Calendar cal = Calendar.getInstance();
+                  cal.clear();
+                  cal.set(g[0], g[1] - 1, g[2], h, m, 0);
+                  String jdate = jy + "/" + jm + "/" + jd;
+                  String time = String.format(Locale.US, "%02d:%02d", h, m);
+
+                  String types = t.toString().trim();
+                  String note = etNote.getText().toString().trim();
+                  long vid = db.add(name, phone, types, note, true, jdate, time, cal.getTimeInMillis());
+                  ReminderScheduler.schedule(this, vid, name, types, phone, time, cal.getTimeInMillis());
+                  String msg = "ذخیره شد";
+                  if (cbCal.isChecked()) {
+                      String title = "ویزیت: " + name + (types.isEmpty() ? "" : " (" + types + ")");
+                      String desc = phone + (note.isEmpty() ? "" : "\n" + note);
+                      msg += CalendarHelper.add(this, title, desc, cal.getTimeInMillis())
+                              ? " و به تقویم اضافه شد" : " (تقویم: مجوز یا تقویمی پیدا نشد)";
+                  }
+                  if (cbSms.isChecked() && !phone.isEmpty()) {
+                      SmsHelper.open(this, phone, SmsHelper.visitText(name, jdate, time));
+                  }
+                  Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                  finish();
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/CalendarHelper.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.content.ContentValues;
+          import android.content.Context;
+          import android.content.pm.PackageManager;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.provider.CalendarContract;
+
+          import java.util.TimeZone;
+
+          public class CalendarHelper {
+
+              public static boolean add(Context ctx, String title, String desc, long startMs) {
+                  if (ctx.checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR)
+                          != PackageManager.PERMISSION_GRANTED
+                          || ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)
+                          != PackageManager.PERMISSION_GRANTED) {
+                      return false;
+                  }
+                  try {
+                      long calId = findCalendar(ctx);
+                      if (calId < 0) return false;
+
+                      ContentValues v = new ContentValues();
+                      v.put(CalendarContract.Events.CALENDAR_ID, calId);
+                      v.put(CalendarContract.Events.TITLE, title);
+                      v.put(CalendarContract.Events.DESCRIPTION, desc);
+                      v.put(CalendarContract.Events.DTSTART, startMs);
+                      v.put(CalendarContract.Events.DTEND, startMs + 30 * 60 * 1000L);
+                      v.put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().getID());
+                      v.put(CalendarContract.Events.HAS_ALARM, 1);
+                      Uri u = ctx.getContentResolver().insert(CalendarContract.Events.CONTENT_URI, v);
+                      if (u == null) return false;
+
+                      long id = Long.parseLong(u.getLastPathSegment());
+                      ContentValues r = new ContentValues();
+                      r.put(CalendarContract.Reminders.EVENT_ID, id);
+                      r.put(CalendarContract.Reminders.MINUTES, 30);
+                      r.put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT);
+                      ctx.getContentResolver().insert(CalendarContract.Reminders.CONTENT_URI, r);
+                      return true;
+                  } catch (Exception e) {
+                      return false;
+                  }
+              }
+
+              private static long findCalendar(Context ctx) {
+                  Cursor c = ctx.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI,
+                          new String[]{CalendarContract.Calendars._ID, CalendarContract.Calendars.IS_PRIMARY},
+                          CalendarContract.Calendars.VISIBLE + "=1 AND "
+                                  + CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL + ">="
+                                  + CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR,
+                          null, null);
+                  long first = -1, primary = -1;
+                  try {
+                      while (c != null && c.moveToNext()) {
+                          long id = c.getLong(0);
+                          if (first < 0) first = id;
+                          if (c.getInt(1) == 1 && primary < 0) primary = id;
+                      }
+                  } finally {
+                      if (c != null) c.close();
+                  }
+                  return primary >= 0 ? primary : first;
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/ReminderScheduler.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.app.AlarmManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.os.Build;
+
+          public class ReminderScheduler {
+
+              private static final long BEFORE = 30 * 60 * 1000L; // ۳۰ دقیقه قبل از ویزیت
+
+              public static void schedule(Context ctx, long id, String name, String types,
+                                          String phone, String time, long ts) {
+                  long now = System.currentTimeMillis();
+                  long at = ts - BEFORE;
+                  if (at < now) at = ts;
+                  if (at < now) return;
+
+                  Intent i = new Intent(ctx, AlarmReceiver.class);
+                  i.putExtra("id", id);
+                  i.putExtra("title", "ویزیت ساعت " + time + " - " + name);
+                  i.putExtra("text", (types.isEmpty() ? "" : types + "   ") + phone);
+                  PendingIntent p = PendingIntent.getBroadcast(ctx, (int) id, i,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  try {
+                      if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+                      } else {
+                          am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+                      }
+                  } catch (SecurityException e) {
+                      am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+                  }
+              }
+
+              public static void scheduleRow(Context ctx, VisitDb.Row r) {
+                  schedule(ctx, r.id, r.name, r.types, r.phone, r.time, r.ts);
+              }
+
+              public static void cancel(Context ctx, long id) {
+                  Intent i = new Intent(ctx, AlarmReceiver.class);
+                  PendingIntent p = PendingIntent.getBroadcast(ctx, (int) id, i,
+                          PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+                  if (p != null) {
+                      ((AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE)).cancel(p);
+                      p.cancel();
+                  }
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/AlarmReceiver.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          public class AlarmReceiver extends BroadcastReceiver {
+
+              @Override
+              public void onReceive(Context c, Intent i) {
+                  NotificationManager nm =
+                          (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                  nm.createNotificationChannel(new NotificationChannel(
+                          "visits", "یادآوری ویزیت", NotificationManager.IMPORTANCE_HIGH));
+                  PendingIntent open = PendingIntent.getActivity(c, 0,
+                          new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                  Notification n = new Notification.Builder(c, "visits")
+                          .setSmallIcon(R.drawable.ic_phone)
+                          .setContentTitle(i.getStringExtra("title"))
+                          .setContentText(i.getStringExtra("text"))
+                          .setContentIntent(open)
+                          .setAutoCancel(true)
+                          .build();
+                  nm.notify((int) i.getLongExtra("id", 0), n);
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/BootReceiver.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          public class BootReceiver extends BroadcastReceiver {
+
+              @Override
+              public void onReceive(Context c, Intent i) {
+                  if (!Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) return;
+                  long now = System.currentTimeMillis();
+                  for (VisitDb.Row r : new VisitDb(c).allSorted()) {
+                      if (!r.done && r.ts > now) ReminderScheduler.scheduleRow(c, r);
+                  }
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/SmsHelper.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.widget.Toast;
+
+          public class SmsHelper {
+
+              public static String visitText(String name, String jdate, String time) {
+                  String wd = "";
+                  try {
+                      String[] p = jdate.split("/");
+                      wd = JalaliUtil.weekday(Integer.parseInt(p[0]), Integer.parseInt(p[1]),
+                              Integer.parseInt(p[2])) + " ";
+                  } catch (Exception ignored) {
+                  }
+                  return "سلام" + (name.isEmpty() ? "" : " " + name)
+                          + "، نوبت ویزیت شما: " + wd + jdate + " ساعت " + time;
+              }
+
+              // برنامه پیامک را با متن آماده باز می‌کند؛ فقط دکمه ارسال را بزن
+              public static void open(Context ctx, String phone, String text) {
+                  try {
+                      Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(phone)));
+                      i.putExtra("sms_body", text);
+                      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      ctx.startActivity(i);
+                  } catch (Exception e) {
+                      Toast.makeText(ctx, "برنامه پیامک پیدا نشد", Toast.LENGTH_SHORT).show();
+                  }
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/ServiceActivity.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.text.Editable;
+          import android.text.InputType;
+          import android.text.TextWatcher;
+          import android.view.View;
+          import android.widget.Button;
+          import android.widget.EditText;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import android.widget.Toast;
+
+          public class ServiceActivity extends Activity {
+
+              private EditText etCount, etTeethPrice, etExtra, etExtraPrice, etTotal;
+              private VisitDb db;
+              private long id;
+              private boolean busy = false;
+
+              private int dp(float v) {
+                  return (int) (v * getResources().getDisplayMetrics().density);
+              }
+
+              static long parse(String s) {
+                  StringBuilder sb = new StringBuilder();
+                  for (char ch : s.toCharArray()) {
+                      int v = Character.digit(ch, 10);
+                      if (v >= 0) sb.append(v);
+                  }
+                  if (sb.length() == 0) return 0;
+                  if (sb.length() > 15) return 0;
+                  return Long.parseLong(sb.toString());
+              }
+
+              private EditText field(LinearLayout box, String label, String hint, boolean number) {
+                  TextView t = new TextView(this);
+                  t.setText(label);
+                  t.setTextColor(0xFF000000);
+                  t.setTextSize(16);
+                  t.setPadding(0, dp(14), 0, 0);
+                  box.addView(t);
+                  EditText e = new EditText(this);
+                  e.setHint(hint);
+                  e.setSingleLine(true);
+                  if (number) e.setInputType(InputType.TYPE_CLASS_NUMBER);
+                  box.addView(e);
+                  return e;
+              }
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  db = new VisitDb(this);
+                  id = getIntent().getLongExtra("id", -1);
+                  VisitDb.Row found = null;
+                  for (VisitDb.Row r : db.allSorted()) {
+                      if (r.id == id) found = r;
+                  }
+
+                  ScrollView sv = new ScrollView(this);
+                  sv.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  LinearLayout box = new LinearLayout(this);
+                  box.setOrientation(LinearLayout.VERTICAL);
+                  box.setPadding(dp(16), dp(16), dp(16), dp(16));
+
+                  TextView title = new TextView(this);
+                  title.setText("خدمات انجام‌شده" + (found != null ? " - " + found.name : ""));
+                  title.setTextSize(20);
+                  title.setTextColor(0xFF000000);
+                  box.addView(title);
+
+                  etCount = field(box, "۱. تعداد دندان کشیده‌شده", "تعداد", true);
+                  etTeethPrice = field(box, "قیمت (تومان)", "قیمت دندان‌ها", true);
+                  etExtra = field(box, "۲. وسایل اضافه بر سازمان", "نام وسایل", false);
+                  etExtraPrice = field(box, "قیمت (تومان)", "قیمت وسایل", true);
+                  etTotal = field(box, "۳. قیمت کل (تومان)", "جمع", true);
+
+                  if (found != null) {
+                      if (found.teethCount > 0) etCount.setText(String.valueOf(found.teethCount));
+                      if (found.teethPrice > 0) etTeethPrice.setText(String.valueOf(found.teethPrice));
+                      etExtra.setText(found.extraName);
+                      if (found.extraPrice > 0) etExtraPrice.setText(String.valueOf(found.extraPrice));
+                      if (found.total > 0) etTotal.setText(String.valueOf(found.total));
+                  }
+
+                  TextWatcher sum = new TextWatcher() {
+                      @Override
+                      public void beforeTextChanged(CharSequence s, int a, int b2, int c) {
+                      }
+
+                      @Override
+                      public void onTextChanged(CharSequence s, int a, int b2, int c) {
+                      }
+
+                      @Override
+                      public void afterTextChanged(Editable e) {
+                          if (busy) return;
+                          busy = true;
+                          long t = parse(etTeethPrice.getText().toString())
+                                  + parse(etExtraPrice.getText().toString());
+                          etTotal.setText(t > 0 ? String.valueOf(t) : "");
+                          busy = false;
+                      }
+                  };
+                  etTeethPrice.addTextChangedListener(sum);
+                  etExtraPrice.addTextChangedListener(sum);
+
+                  Button save = new Button(this);
+                  save.setText("ذخیره");
+                  save.setOnClickListener(v -> {
+                      db.setServices(id,
+                              parse(etCount.getText().toString()),
+                              parse(etTeethPrice.getText().toString()),
+                              etExtra.getText().toString().trim(),
+                              parse(etExtraPrice.getText().toString()),
+                              parse(etTotal.getText().toString()));
+                      Toast.makeText(this, "ذخیره شد", Toast.LENGTH_SHORT).show();
+                      finish();
+                  });
+                  box.addView(save);
+
+                  sv.addView(box);
+                  setContentView(sv);
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/BackupHelper.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.content.Context;
+
+          import org.json.JSONArray;
+          import org.json.JSONException;
+          import org.json.JSONObject;
+
+          import java.util.List;
+
+          public class BackupHelper {
+
+              public static String toJson(Context ctx) throws JSONException {
+                  JSONArray arr = new JSONArray();
+                  for (VisitDb.Row r : new VisitDb(ctx).allSorted()) {
+                      JSONObject o = new JSONObject();
+                      o.put("name", r.name);
+                      o.put("phone", r.phone);
+                      o.put("types", r.types);
+                      o.put("note", r.note);
+                      o.put("jdate", r.jdate);
+                      o.put("time", r.time);
+                      o.put("ts", r.ts);
+                      o.put("done", r.done);
+                      o.put("teethCount", r.teethCount);
+                      o.put("teethPrice", r.teethPrice);
+                      o.put("extraName", r.extraName);
+                      o.put("extraPrice", r.extraPrice);
+                      o.put("total", r.total);
+                      arr.put(o);
+                  }
+                  JSONObject root = new JSONObject();
+                  root.put("app", "tamas");
+                  root.put("version", 1);
+                  root.put("visits", arr);
+                  return root.toString(2);
+              }
+
+              // موارد تکراری (همان نام، شماره و زمان) اضافه نمی‌شوند
+              public static int restore(Context ctx, String json) throws JSONException {
+                  JSONArray arr = new JSONObject(json).getJSONArray("visits");
+                  VisitDb db = new VisitDb(ctx);
+                  List<VisitDb.Row> existing = db.allSorted();
+                  long now = System.currentTimeMillis();
+                  int added = 0;
+                  for (int i = 0; i < arr.length(); i++) {
+                      JSONObject o = arr.getJSONObject(i);
+                      String name = o.optString("name");
+                      String phone = o.optString("phone");
+                      String types = o.optString("types");
+                      String time = o.optString("time");
+                      long ts = o.optLong("ts");
+                      boolean dup = false;
+                      for (VisitDb.Row e : existing) {
+                          if (e.ts == ts && e.name.equals(name) && e.phone.equals(phone)) {
+                              dup = true;
+                              break;
+                          }
+                      }
+                      if (dup) continue;
+                      long id = db.add(name, phone, types, o.optString("note"), true,
+                              o.optString("jdate"), time, ts);
+                      boolean done = o.optBoolean("done");
+                      if (done) db.setDone(id, true);
+                      db.setServices(id, o.optLong("teethCount"), o.optLong("teethPrice"),
+                              o.optString("extraName"), o.optLong("extraPrice"), o.optLong("total"));
+                      if (!done && ts > now) {
+                          ReminderScheduler.schedule(ctx, id, name, types, phone, time, ts);
+                      }
+                      added++;
+                  }
+                  return added;
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/OverlayService.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.graphics.PixelFormat;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.view.ContextThemeWrapper;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.WindowManager;
+          import android.widget.Button;
+          import android.widget.CheckBox;
+          import android.widget.EditText;
+          import android.widget.ImageView;
+          import android.widget.LinearLayout;
+          import android.widget.NumberPicker;
+          import android.widget.TextView;
+          import android.widget.Toast;
+
+          import java.util.Calendar;
+          import java.util.Locale;
+
+          public class OverlayService extends Service {
+
+              private WindowManager wm;
+              private View root;
+              private TextView tvNum, tvBusy;
+              private String phone = "";
+              private EditText etName, etNote;
+              private CheckBox cbK, cbB, cbM, cbCal, cbSms;
+              private NumberPicker npY, npM, npD, npH, npMin;
+
+              @Override
+              public IBinder onBind(Intent i) {
+                  return null;
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  String n = intent != null ? intent.getStringExtra("num") : null;
+                  if (n != null && n.length() > 0) phone = n;
+                  if (root == null) show();
+                  else if (tvNum != null) tvNum.setText(label());
+                  return START_NOT_STICKY;
+              }
+
+              private String label() {
+                  return "تماس از: " + (phone.isEmpty() ? "شماره نامشخص" : phone);
+              }
+
+              private int dp(float v) {
+                  return (int) (v * getResources().getDisplayMetrics().density);
+              }
+
+              private NumberPicker np(Context c, int min, int max, int val) {
+                  NumberPicker p = new NumberPicker(c);
+                  p.setMinValue(min);
+                  p.setMaxValue(max);
+                  p.setValue(val);
+                  p.setWrapSelectorWheel(true);
+                  p.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+                  return p;
+              }
+
+              private void show() {
+                  Context c = new ContextThemeWrapper(this, android.R.style.Theme_Material_Light);
+                  wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+
+                  LinearLayout box = new LinearLayout(c);
+                  box.setOrientation(LinearLayout.VERTICAL);
+                  box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  box.setBackgroundColor(0xFFF5F5FA);
+                  box.setPadding(dp(14), dp(10), dp(14), dp(10));
+
+                  // بالا: تصویر تلفن + شماره + بستن
+                  LinearLayout top = new LinearLayout(c);
+                  top.setOrientation(LinearLayout.HORIZONTAL);
+                  top.setGravity(Gravity.CENTER_VERTICAL);
+                  ImageView icon = new ImageView(c);
+                  icon.setImageResource(R.drawable.ic_phone);
+                  top.addView(icon, new LinearLayout.LayoutParams(dp(36), dp(36)));
+                  tvNum = new TextView(c);
+                  tvNum.setText(label());
+                  tvNum.setTextSize(16);
+                  tvNum.setTextColor(0xFF000000);
+                  tvNum.setPadding(dp(8), 0, dp(8), 0);
+                  top.addView(tvNum, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                  Button close = new Button(c);
+                  close.setText("✕");
+                  close.setOnClickListener(v -> closeOverlay());
+                  top.addView(close, new LinearLayout.LayoutParams(dp(56), dp(44)));
+                  box.addView(top);
+
+                  etName = new EditText(c);
+                  etName.setHint("نام و نام خانوادگی");
+                  etName.setSingleLine(true);
+                  box.addView(etName);
+
+                  // سه گزینه
+                  LinearLayout types = new LinearLayout(c);
+                  types.setOrientation(LinearLayout.HORIZONTAL);
+                  cbK = new CheckBox(c);
+                  cbK.setText("کشیدن");
+                  cbB = new CheckBox(c);
+                  cbB.setText("بازدید");
+                  cbM = new CheckBox(c);
+                  cbM.setText("معترض");
+                  types.addView(cbK, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                  types.addView(cbB, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                  types.addView(cbM, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                  box.addView(types);
+
+                  etNote = new EditText(c);
+                  etNote.setHint("یادداشت");
+                  etNote.setSingleLine(true);
+                  box.addView(etNote);
+
+                  // تاریخ و ساعت ویزیت (همیشه دیده می‌شود)
+                  TextView label = new TextView(c);
+                  label.setText("تاریخ ویزیت (سال / ماه / روز)     ساعت ویزیت");
+                  label.setTextColor(0xFF000000);
+                  label.setPadding(0, dp(6), 0, 0);
+                  box.addView(label);
+
+                  Calendar now = Calendar.getInstance();
+                  int[] j = JalaliUtil.toJalali(now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1,
+                          now.get(Calendar.DAY_OF_MONTH));
+
+                  LinearLayout row = new LinearLayout(c);
+                  row.setOrientation(LinearLayout.HORIZONTAL);
+                  row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                  row.setGravity(Gravity.CENTER);
+                  npH = np(c, 0, 23, 9);
+                  npMin = np(c, 0, 59, 0);
+                  npY = np(c, 1404, 1430, j[0]);
+                  npM = np(c, 1, 12, j[1]);
+                  npD = np(c, 1, 31, j[2]);
+                  row.addView(npH, new LinearLayout.LayoutParams(0, dp(100), 1));
+                  TextView colon = new TextView(c);
+                  colon.setText(":");
+                  colon.setTextSize(20);
+                  colon.setTextColor(0xFF000000);
+                  row.addView(colon);
+                  row.addView(npMin, new LinearLayout.LayoutParams(0, dp(100), 1));
+                  View gap = new View(c);
+                  row.addView(gap, new LinearLayout.LayoutParams(dp(16), 1));
+                  row.addView(npY, new LinearLayout.LayoutParams(0, dp(100), 1.3f));
+                  row.addView(npM, new LinearLayout.LayoutParams(0, dp(100), 1));
+                  row.addView(npD, new LinearLayout.LayoutParams(0, dp(100), 1));
+                  box.addView(row);
+
+                  tvBusy = new TextView(c);
+                  tvBusy.setTextColor(0xFFB71C1C);
+                  tvBusy.setTextSize(13);
+                  box.addView(tvBusy);
+                  NumberPicker.OnValueChangeListener ch = (pk, o, n) -> refreshBusy();
+                  npY.setOnValueChangedListener(ch);
+                  npM.setOnValueChangedListener(ch);
+                  npD.setOnValueChangedListener(ch);
+                  refreshBusy();
+
+                  cbCal = new CheckBox(c);
+                  cbCal.setText("افزودن به تقویم و یادآوری");
+                  cbCal.setChecked(true);
+                  box.addView(cbCal);
+
+                  cbSms = new CheckBox(c);
+                  cbSms.setText("ارسال پیامک تاریخ و ساعت نوبت");
+                  box.addView(cbSms);
+
+                  Button save = new Button(c);
+                  save.setText("ذخیره");
+                  save.setOnClickListener(v -> save());
+                  box.addView(save);
+
+                  root = box;
+
+                  WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT,
+                          Build.VERSION.SDK_INT >= 26
+                                  ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                                  : WindowManager.LayoutParams.TYPE_PHONE,
+                          WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                          PixelFormat.TRANSLUCENT);
+                  lp.gravity = Gravity.TOP;
+                  lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN;
+                  try {
+                      wm.addView(root, lp);
+                  } catch (Exception e) {
+                      root = null;
+                      stopSelf();
+                  }
+              }
+
+              private void refreshBusy() {
+                  String jd = npY.getValue() + "/" + npM.getValue() + "/" + npD.getValue();
+                  java.util.List<String> b = new VisitDb(this).busyOn(jd);
+                  String wd = JalaliUtil.weekday(npY.getValue(), npM.getValue(), npD.getValue());
+                  if (b.isEmpty()) tvBusy.setText(wd + " - این روز نوبتی ثبت نشده");
+                  else tvBusy.setText(wd + " - نوبت‌های این روز: " + android.text.TextUtils.join(" ، ", b));
+              }
+
+              private void save() {
+                  String name = etName.getText().toString().trim();
+                  if (name.isEmpty()) {
+                      Toast.makeText(this, "نام را بنویس", Toast.LENGTH_SHORT).show();
+                      return;
+                  }
+                  StringBuilder t = new StringBuilder();
+                  if (cbK.isChecked()) t.append("کشیدن ");
+                  if (cbB.isChecked()) t.append("بازدید ");
+                  if (cbM.isChecked()) t.append("معترض ");
+
+                  int jy = npY.getValue(), jm = npM.getValue(), jd = npD.getValue();
+                  int h = npH.getValue(), m = npMin.getValue();
+                  int[] g = JalaliUtil.toGregorian(jy, jm, jd);
+                  Calendar cal = Calendar.getInstance();
+                  cal.clear();
+                  cal.set(g[0], g[1] - 1, g[2], h, m, 0);
+                  long ts = cal.getTimeInMillis();
+                  String jdate = jy + "/" + jm + "/" + jd;
+                  String time = String.format(Locale.US, "%02d:%02d", h, m);
+
+                  String types = t.toString().trim();
+                  String note = etNote.getText().toString().trim();
+                  long vid = new VisitDb(this).add(name, phone, types, note, true, jdate, time, ts);
+                  ReminderScheduler.schedule(this, vid, name, types, phone, time, ts);
+                  String msg = "ذخیره شد";
+                  if (cbCal.isChecked()) {
+                      String title = "ویزیت: " + name + (types.isEmpty() ? "" : " (" + types + ")");
+                      String desc = phone + (note.isEmpty() ? "" : "\n" + note);
+                      msg += CalendarHelper.add(this, title, desc, ts)
+                              ? " و به تقویم اضافه شد" : " (تقویم: مجوز یا تقویمی پیدا نشد)";
+                  }
+                  if (cbSms.isChecked() && !phone.isEmpty()) {
+                      SmsHelper.open(this, phone, SmsHelper.visitText(name, jdate, time));
+                  }
+                  Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                  closeOverlay();
+              }
+
+              private void closeOverlay() {
+                  if (root != null && wm != null) {
+                      try {
+                          wm.removeView(root);
+                      } catch (Exception ignored) {
+                      }
+                  }
+                  root = null;
+                  stopSelf();
+              }
+
+              @Override
+              public void onDestroy() {
+                  if (root != null && wm != null) {
+                      try {
+                          wm.removeView(root);
+                      } catch (Exception ignored) {
+                      }
+                      root = null;
+                  }
+                  super.onDestroy();
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/CallOverlayReceiver.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.provider.Settings;
+          import android.telephony.TelephonyManager;
+
+          public class CallOverlayReceiver extends BroadcastReceiver {
+
+              @Override
+              public void onReceive(Context c, Intent i) {
+                  if (!TelephonyManager.ACTION_PHONE_STATE_CHANGED.equals(i.getAction())) return;
+                  String st = i.getStringExtra(TelephonyManager.EXTRA_STATE);
+                  if (!TelephonyManager.EXTRA_STATE_RINGING.equals(st)) return;
+                  if (!Settings.canDrawOverlays(c)) return;
+                  String num = i.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER);
+                  Intent s = new Intent(c, OverlayService.class);
+                  s.putExtra("num", num == null ? "" : num);
+                  c.startService(s);
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/VisitDb.java <<'EOF'
+          package ir.qarar.tamas;
+
+          import android.content.ContentValues;
+          import android.content.Context;
+          import android.database.Cursor;
+          import android.database.sqlite.SQLiteDatabase;
+          import android.database.sqlite.SQLiteOpenHelper;
+
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public class VisitDb extends SQLiteOpenHelper {
+
+              public static class Row {
+                  public long id;
+                  public String name, phone, types, note, jdate, time, extraName;
+                  public long ts, teethCount, teethPrice, extraPrice, total;
+                  public boolean done;
+              }
+
+              public VisitDb(Context c) {
+                  super(c, "visits.db", null, 3);
+              }
+
+              @Override
+              public void onCreate(SQLiteDatabase db) {
+                  db.execSQL("CREATE TABLE visits (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                          + "name TEXT, phone TEXT, types TEXT, note TEXT, has_appt INTEGER, "
+                          + "jdate TEXT, time TEXT, ts INTEGER, created INTEGER, done INTEGER DEFAULT 0, "
+                          + "teeth_count INTEGER DEFAULT 0, teeth_price INTEGER DEFAULT 0, "
+                          + "extra_name TEXT, extra_price INTEGER DEFAULT 0, total INTEGER DEFAULT 0)");
+              }
+
+              @Override
+              public void onUpgrade(SQLiteDatabase db, int o, int n) {
+                  if (o < 2) db.execSQL("ALTER TABLE visits ADD COLUMN done INTEGER DEFAULT 0");
+                  if (o < 3) {
+                      db.execSQL("ALTER TABLE visits ADD COLUMN teeth_count INTEGER DEFAULT 0");
+                      db.execSQL("ALTER TABLE visits ADD COLUMN teeth_price INTEGER DEFAULT 0");
+                      db.execSQL("ALTER TABLE visits ADD COLUMN extra_name TEXT");
+                      db.execSQL("ALTER TABLE visits ADD COLUMN extra_price INTEGER DEFAULT 0");
+                      db.execSQL("ALTER TABLE visits ADD COLUMN total INTEGER DEFAULT 0");
+                  }
+              }
+
+              public long add(String name, String phone, String types, String note,
+                              boolean hasAppt, String jdate, String time, long ts) {
+                  ContentValues v = new ContentValues();
+                  v.put("name", name);
+                  v.put("phone", phone);
+                  v.put("types", types);
+                  v.put("note", note);
+                  v.put("has_appt", hasAppt ? 1 : 0);
+                  v.put("jdate", jdate);
+                  v.put("time", time);
+                  v.put("ts", ts);
+                  v.put("created", System.currentTimeMillis());
+                  v.put("done", 0);
+                  return getWritableDatabase().insert("visits", null, v);
+              }
+
+              private static String str(Cursor c, int i) {
+                  String s = c.getString(i);
+                  return s == null ? "" : s;
+              }
+
+              public List<Row> allSorted() {
+                  List<Row> r = new ArrayList<>();
+                  Cursor c = getReadableDatabase().rawQuery(
+                          "SELECT id, name, phone, types, note, jdate, time, ts, done, "
+                                  + "teeth_count, teeth_price, extra_name, extra_price, total "
+                                  + "FROM visits ORDER BY ts ASC, id ASC", null);
+                  while (c.moveToNext()) {
+                      Row w = new Row();
+                      w.id = c.getLong(0);
+                      w.name = str(c, 1);
+                      w.phone = str(c, 2);
+                      w.types = str(c, 3);
+                      w.note = str(c, 4);
+                      w.jdate = str(c, 5);
+                      w.time = str(c, 6);
+                      w.ts = c.getLong(7);
+                      w.done = c.getInt(8) == 1;
+                      w.teethCount = c.getLong(9);
+                      w.teethPrice = c.getLong(10);
+                      w.extraName = str(c, 11);
+                      w.extraPrice = c.getLong(12);
+                      w.total = c.getLong(13);
+                      r.add(w);
+                  }
+                  c.close();
+                  return r;
+              }
+
+              public void setDone(long id, boolean done) {
+                  ContentValues v = new ContentValues();
+                  v.put("done", done ? 1 : 0);
+                  getWritableDatabase().update("visits", v, "id=?", new String[]{String.valueOf(id)});
+              }
+
+              public void setServices(long id, long teethCount, long teethPrice,
+                                      String extraName, long extraPrice, long total) {
+                  ContentValues v = new ContentValues();
+                  v.put("teeth_count", teethCount);
+                  v.put("teeth_price", teethPrice);
+                  v.put("extra_name", extraName);
+                  v.put("extra_price", extraPrice);
+                  v.put("total", total);
+                  getWritableDatabase().update("visits", v, "id=?", new String[]{String.valueOf(id)});
+              }
+
+              public void delete(long id) {
+                  getWritableDatabase().delete("visits", "id=?", new String[]{String.valueOf(id)});
+              }
+
+              public List<String> busyOn(String jdate) {
+                  List<String> r = new ArrayList<>();
+                  Cursor c = getReadableDatabase().rawQuery(
+                          "SELECT time, name FROM visits WHERE jdate=? ORDER BY time ASC",
+                          new String[]{jdate});
+                  while (c.moveToNext()) {
+                      r.add(str(c, 0) + " " + str(c, 1));
+                  }
+                  c.close();
+                  return r;
+              }
+
+              private static String tail(String p) {
+                  StringBuilder sb = new StringBuilder();
+                  if (p != null) {
+                      for (char ch : p.toCharArray()) {
+                          int v = Character.digit(ch, 10);
+                          if (v >= 0) sb.append(v);
+                      }
+                  }
+                  String d = sb.toString();
+                  return d.length() > 9 ? d.substring(d.length() - 9) : d;
+              }
+
+              public List<Row> byPhone(String phone) {
+                  List<Row> r = new ArrayList<>();
+                  String key = tail(phone);
+                  if (key.length() < 7) return r;
+                  for (Row w : allSorted()) {
+                      if (tail(w.phone).equals(key)) r.add(w);
+                  }
+                  return r;
+              }
+          }
+          EOF
+          cat > proj/app/src/main/java/ir/qarar/tamas/JalaliUtil.java <<'EOF'
+          package ir.qarar.tamas;
+
+          public class JalaliUtil {
+
+              public static int[] toJalali(int gy, int gm, int gd) {
+                  int[] gdm = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
+                  int gy2 = gm > 2 ? gy + 1 : gy;
+                  int days = 355666 + 365 * gy + (gy2 + 3) / 4 - (gy2 + 99) / 100
+                          + (gy2 + 399) / 400 + gd + gdm[gm - 1];
+                  int jy = -1595 + 33 * (days / 12053);
+                  days %= 12053;
+                  jy += 4 * (days / 1461);
+                  days %= 1461;
+                  if (days > 365) {
+                      jy += (days - 1) / 365;
+                      days = (days - 1) % 365;
+                  }
+                  int jm, jd;
+                  if (days < 186) {
+                      jm = 1 + days / 31;
+                      jd = 1 + days % 31;
+                  } else {
+                      jm = 7 + (days - 186) / 30;
+                      jd = 1 + (days - 186) % 30;
+                  }
+                  return new int[]{jy, jm, jd};
+              }
+
+              public static int[] toGregorian(int jy, int jm, int jd) {
+                  jy += 1595;
+                  int days = -355668 + 365 * jy + (jy / 33) * 8 + ((jy % 33) + 3) / 4 + jd
+                          + (jm < 7 ? (jm - 1) * 31 : (jm - 7) * 30 + 186);
+                  int gy = 400 * (days / 146097);
+                  days %= 146097;
+                  if (days > 36524) {
+                      gy += 100 * (--days / 36524);
+                      days %= 36524;
+                      if (days >= 365) days++;
+                  }
+                  gy += 4 * (days / 1461);
+                  days %= 1461;
+                  if (days > 365) {
+                      gy += (days - 1) / 365;
+                      days = (days - 1) % 365;
+                  }
+                  int gd = days + 1;
+                  boolean leap = (gy % 4 == 0 && gy % 100 != 0) || gy % 400 == 0;
+                  int[] sal = {0, 31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+                  int gm = 0;
+                  while (gm < 13 && gd > sal[gm]) {
+                      gd -= sal[gm];
+                      gm++;
+                  }
+                  return new int[]{gy, gm, gd};
+              }
+
+              public static String weekday(int jy, int jm, int jd) {
+                  int[] g = toGregorian(jy, jm, jd);
+                  java.util.Calendar c = java.util.Calendar.getInstance();
+                  c.clear();
+                  c.set(g[0], g[1] - 1, g[2]);
+                  String[] n = {"یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"};
+                  return n[c.get(java.util.Calendar.DAY_OF_WEEK) - 1];
+              }
+          }
+          EOF
+      - name: Build
+        working-directory: proj
         run: gradle assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: visityar-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: app-debug
+          path: proj/app/build/outputs/apk/debug/*.apk
